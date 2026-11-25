@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carpet.mapper.MessageMapper">
+
+    <resultMap id="messageMap" type="com.carpet.entity.Message">
+        <id property="id" column="id"/>
+        <result property="fromUserId" column="from_user_id"/>
+        <result property="toUserId" column="to_user_id"/>
+        <result property="productId" column="product_id"/>
+        <result property="content" column="content"/>
+        <result property="isRead" column="is_read"/>
+        <result property="createTime" column="create_time"/>
+        <result property="fromUsername" column="from_username"/>
+        <result property="fromNickname" column="from_nickname"/>
+        <result property="fromAvatar" column="from_avatar"/>
+        <result property="toUsername" column="to_username"/>
+        <result property="toNickname" column="to_nickname"/>
+        <result property="toAvatar" column="to_avatar"/>
+        <result property="productName" column="product_name"/>
+        <result property="productImage" column="product_image"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO message (from_user_id, to_user_id, product_id, content, is_read)
+        VALUES (#{fromUserId}, #{toUserId}, #{productId}, #{content}, 0)
+    </insert>
+
+    <select id="findConversation" resultMap="messageMap">
+        SELECT m.*,
+               fu.username as from_username, fu.nickname as from_nickname, fu.avatar as from_avatar,
+               tu.username as to_username, tu.nickname as to_nickname, tu.avatar as to_avatar,
+               p.name as product_name, p.cover_image as product_image
+        FROM message m
+        LEFT JOIN sys_user fu ON m.from_user_id = fu.id
+        LEFT JOIN sys_user tu ON m.to_user_id = tu.id
+        LEFT JOIN product p ON m.product_id = p.id
+        WHERE (m.from_user_id = #{userA} AND m.to_user_id = #{userB})
+           OR (m.from_user_id = #{userB} AND m.to_user_id = #{userA})
+        ORDER BY m.create_time ASC
+    </select>
+
+    <select id="findConversationList" resultType="map">
+        SELECT
+            other.id          AS otherUserId,
+            other.username    AS otherUsername,
+            other.nickname    AS otherNickname,
+            other.avatar      AS otherAvatar,
+            other.role        AS otherRole,
+            last_msg.content  AS lastContent,
+            last_msg.create_time AS lastTime,
+            last_msg.from_user_id AS lastFromUserId,
+            COALESCE(unread.unread_count, 0) AS unreadCount
+        FROM (
+            SELECT
+                CASE WHEN from_user_id = #{userId} THEN to_user_id ELSE from_user_id END AS other_id,
+                MAX(id) AS last_id
+            FROM message
+            WHERE from_user_id = #{userId} OR to_user_id = #{userId}
+            GROUP BY other_id
+        ) t
+        JOIN sys_user other ON other.id = t.other_id
+        JOIN message last_msg ON last_msg.id = t.last_id
+        LEFT JOIN (
+            SELECT from_user_id, COUNT(*) AS unread_count
+            FROM message
+            WHERE to_user_id = #{userId} AND is_read = 0
+            GROUP BY from_user_id
+        ) unread ON unread.from_user_id = other.id
+        ORDER BY last_msg.create_time DESC
+    </select>
+
+    <update id="markAsRead">
+        UPDATE message SET is_read = 1
+        WHERE from_user_id = #{fromUserId} AND to_user_id = #{toUserId} AND is_read = 0
+    </update>
+
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(*) FROM message WHERE to_user_id = #{userId} AND is_read = 0
+    </select>
+</mapper>

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carpet.mapper.OrderMapper">
+
+    <resultMap id="orderMap" type="com.carpet.entity.Order">
+        <id property="id" column="id"/>
+        <result property="orderNo" column="order_no"/>
+        <result property="userId" column="user_id"/>
+        <result property="merchantId" column="merchant_id"/>
+        <result property="totalAmount" column="total_amount"/>
+        <result property="status" column="status"/>
+        <result property="addressInfo" column="address_info"/>
+        <result property="remark" column="remark"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="username" column="username"/>
+        <result property="merchantName" column="merchant_name"/>
+        <result property="shippingCompany" column="shipping_company"/>
+        <result property="trackingNo" column="tracking_no"/>
+        <result property="shipTime" column="ship_time"/>
+    </resultMap>
+
+    <select id="findById" resultMap="orderMap">
+        SELECT o.*, u.username, m.nickname as merchant_name FROM orders o
+        LEFT JOIN sys_user u ON o.user_id = u.id
+        LEFT JOIN sys_user m ON o.merchant_id = m.id
+        WHERE o.id = #{id}
+    </select>
+
+    <select id="findByOrderNo" resultMap="orderMap">
+        SELECT o.*, u.username, m.nickname as merchant_name FROM orders o
+        LEFT JOIN sys_user u ON o.user_id = u.id
+        LEFT JOIN sys_user m ON o.merchant_id = m.id
+        WHERE o.order_no = #{orderNo}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO orders (order_no, user_id, merchant_id, total_amount, status, address_info, remark)
+        VALUES (#{orderNo}, #{userId}, #{merchantId}, #{totalAmount}, #{status}, #{addressInfo}, #{remark})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE orders SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <update id="updateShipping">
+        UPDATE orders SET status = 2,
+            shipping_company = #{shippingCompany},
+            tracking_no = #{trackingNo},
+            ship_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="findPage" resultMap="orderMap">
+        SELECT o.*, u.username, m.nickname as merchant_name FROM orders o
+        LEFT JOIN sys_user u ON o.user_id = u.id
+        LEFT JOIN sys_user m ON o.merchant_id = m.id
+        <where>
+            <if test="userId != null">
+                AND o.user_id = #{userId}
+            </if>
+            <if test="merchantId != null">
+                AND o.merchant_id = #{merchantId}
+            </if>
+            <if test="status != null">
+                AND o.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (o.order_no LIKE CONCAT('%',#{keyword},'%') OR u.username LIKE CONCAT('%',#{keyword},'%'))
+            </if>
+        </where>
+        ORDER BY o.create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countTotal" resultType="long">
+        SELECT COUNT(*) FROM orders o
+        LEFT JOIN sys_user u ON o.user_id = u.id
+        <where>
+            <if test="userId != null">
+                AND o.user_id = #{userId}
+            </if>
+            <if test="merchantId != null">
+                AND o.merchant_id = #{merchantId}
+            </if>
+            <if test="status != null">
+                AND o.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (o.order_no LIKE CONCAT('%',#{keyword},'%') OR u.username LIKE CONCAT('%',#{keyword},'%'))
+            </if>
+        </where>
+    </select>
+
+    <select id="countByStatus" resultType="map">
+        SELECT status, COUNT(*) as count FROM orders
+        <where>
+            <if test="merchantId != null">AND merchant_id = #{merchantId}</if>
+        </where>
+        GROUP BY status
+    </select>
+
+    <select id="countRecentSales" resultType="map">
+        SELECT DATE(create_time) as date, IFNULL(SUM(total_amount), 0) as amount
+        FROM orders
+        WHERE status IN (1,2,3)
+        AND create_time >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        <if test="merchantId != null">AND merchant_id = #{merchantId}</if>
+        GROUP BY DATE(create_time)
+        ORDER BY date
+    </select>
+
+    <select id="totalSales" resultType="map">
+        SELECT IFNULL(SUM(total_amount), 0) as totalAmount,
+               COUNT(*) as totalOrders
+        FROM orders WHERE status IN (1,2,3)
+        <if test="merchantId != null">AND merchant_id = #{merchantId}</if>
+    </select>
+</mapper>

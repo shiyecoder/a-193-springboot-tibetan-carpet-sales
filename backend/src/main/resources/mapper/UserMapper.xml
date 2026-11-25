@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.carpet.mapper.UserMapper">
+
+    <!-- 根据用户名查询 -->
+    <select id="findByUsername" resultType="com.carpet.entity.User">
+        SELECT * FROM sys_user WHERE username = #{username}
+    </select>
+
+    <!-- 根据ID查询 -->
+    <select id="findById" resultType="com.carpet.entity.User">
+        SELECT * FROM sys_user WHERE id = #{id}
+    </select>
+
+    <!-- 插入用户 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (username, password, nickname, avatar, phone, email, role, status)
+        VALUES (#{username}, #{password}, #{nickname}, #{avatar}, #{phone}, #{email}, #{role}, #{status})
+    </insert>
+
+    <!-- 更新用户信息 -->
+    <update id="update">
+        UPDATE sys_user
+        <set>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="password != null and password != ''">password = #{password},</if>
+            <if test="role != null">role = #{role},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 分页查询 -->
+    <select id="findPage" resultType="com.carpet.entity.User">
+        SELECT * FROM sys_user
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%',#{keyword},'%') OR nickname LIKE CONCAT('%',#{keyword},'%'))
+            </if>
+            <if test="role != null">
+                AND role = #{role}
+            </if>
+        </where>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <!-- 查询总数 -->
+    <select id="countTotal" resultType="long">
+        SELECT COUNT(*) FROM sys_user
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%',#{keyword},'%') OR nickname LIKE CONCAT('%',#{keyword},'%'))
+            </if>
+            <if test="role != null">
+                AND role = #{role}
+            </if>
+        </where>
+    </select>
+
+    <!-- 更新状态 -->
+    <update id="updateStatus">
+        UPDATE sys_user SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <!-- 统计各角色用户数 -->
+    <select id="countByRole" resultType="map">
+        SELECT role, COUNT(*) as count FROM sys_user GROUP BY role
+    </select>
+
+    <!-- 最近N天每天新增用户数 -->
+    <select id="countRecentUsers" resultType="map">
+        SELECT DATE(create_time) as date, COUNT(*) as count
+        FROM sys_user
+        WHERE create_time >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        GROUP BY DATE(create_time)
+        ORDER BY date
+    </select>
+
+    <!-- 某商家累计下单用户数（去重） -->
+    <select id="countMerchantBuyers" resultType="long">
+        SELECT COUNT(DISTINCT user_id) FROM orders
+        WHERE merchant_id = #{merchantId} AND status IN (1,2,3)
+    </select>
+</mapper>
